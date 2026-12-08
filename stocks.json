@@ -2,16 +2,16 @@
   "quotes": [
     {
       "symbol": "NVDA",
-      "price": 131.4,
+      "price": 130.25,
       "prev": 130.87,
-      "time": 1796758186,
+      "time": 1796761505,
       "currency": "USD"
     },
     {
       "symbol": "ANT",
-      "price": 114.955,
+      "price": 115.63,
       "prev": 115.68,
-      "time": 1796758186,
+      "time": 1796761513,
       "currency": "USD"
     }
   ]
