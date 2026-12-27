@@ -23,13 +23,16 @@
   #clock { color: var(--text); font-variant-numeric: tabular-nums; }
   #gear { background: none; border: 0; color: var(--muted); font-size: 4vmin; padding: 0 0 0 2vmin; cursor: pointer; }
   #settings { display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.7); z-index: 10; align-items: center; justify-content: center; padding: 16px; }
-  #settings .box { background: var(--panel); border-radius: 12px; padding: 20px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; font-size: 16px; }
+  #settings .box { background: var(--panel); border-radius: 12px; padding: 20px; width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; font-size: 16px; }
   #settings h2 { margin: 0; font-size: 20px; }
   #settings label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
   #settings small { font-size: 13px; line-height: 1.4; }
   #settings input:not([type=checkbox]), #settings select { font-size: 18px; padding: 8px; border-radius: 6px; border: 1px solid #30363d; background: var(--bg); color: var(--text); }
   #settings .row { flex-direction: row; display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
   #settings label.row { justify-content: flex-start; color: var(--text); }
+  #settings .limits { display: flex; gap: 10px; }
+  #settings .limits label { flex: 1 1 0; min-width: 0; }
+  #settings .limits input { width: 100%; }
   #settings button { font-size: 16px; padding: 10px 18px; border-radius: 6px; border: 0; background: #30363d; color: var(--text); }
   #settings button[type=submit] { background: #238636; }
   .top { display: flex; gap: 3vmin; flex-wrap: wrap; }
@@ -85,6 +88,12 @@
         <input name="paslag" inputmode="decimal" placeholder="0">
         <small>Summan av allt du betalar per kWh utöver spotpriset, t.ex. elhandelns påslag, elcertifikat, energiskatt och elöverföring. Skriv beloppet inkl. moms, som på fakturan.</small></label>
       <label class="row"><input type="checkbox" name="moms"> Spotpris inkl. 25 % moms</label>
+      <div class="limits">
+        <label>Grönt under (öre)
+          <input name="gron" inputmode="decimal" placeholder="100"></label>
+        <label>Rött över (öre)
+          <input name="rod" inputmode="decimal" placeholder="300"></label>
+      </div>
       <div class="row"><button type="button" id="cancel">Avbryt</button><button type="submit">Spara</button></div>
     </div>
   </form>
@@ -110,7 +119,7 @@
 
 <script>
 (function () {
-  // ===== Inställningar (kan ändras i adressen, t.ex. index.html?area=SE4&moms=0&paslag=12,5) =====
+  // ===== Inställningar (kan ändras i adressen, t.ex. index.html?area=SE4&moms=0&paslag=12,5&gron=100&rod=300) =====
   // Ordning: adressen > sparade inställningar > standard
   var params = new URLSearchParams(location.search);
   var saved = {};
@@ -126,6 +135,9 @@
   var AREA = setting('area', 'SE3').toUpperCase();
   var VAT = setting('moms', '1') === '0' ? 1 : 1.25;      // spotpris med eller utan 25 % moms
   var PASLAG = num(setting('paslag', '0'));               // öre/kWh som läggs på spotpriset (som på fakturan)
+  // Tvättgränser i öre/kWh, jämförs med priset som visas: grönt under GREEN, rött över RED, gult däremellan
+  var limits = [num(setting('gron', '100')), num(setting('rod', '300'))].sort(function (a, b) { return a - b; });
+  var GREEN = limits[0], RED = limits[1];
   var FETCH_EVERY_MIN = 15;
 
   document.getElementById('areaName').textContent = AREA;
@@ -138,15 +150,20 @@
     form.elements.area.value = AREA;
     form.elements.paslag.value = PASLAG ? String(PASLAG).replace('.', ',') : '';
     form.elements.moms.checked = VAT !== 1;
+    form.elements.gron.value = String(GREEN).replace('.', ',');
+    form.elements.rod.value = String(RED).replace('.', ',');
     form.style.display = 'flex';
   });
   document.getElementById('cancel').addEventListener('click', function () { form.style.display = 'none'; });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var s = { area: form.elements.area.value, paslag: num(form.elements.paslag.value),
-      moms: form.elements.moms.checked ? '1' : '0' };
+      moms: form.elements.moms.checked ? '1' : '0',
+      gron: form.elements.gron.value.trim() === '' ? 100 : num(form.elements.gron.value),
+      rod: form.elements.rod.value.trim() === '' ? 300 : num(form.elements.rod.value) };
     try { localStorage.setItem('elprisSettings', JSON.stringify(s)); } catch (err) {}
-    location.href = location.pathname + '?area=' + s.area + '&moms=' + s.moms + '&paslag=' + s.paslag;
+    location.href = location.pathname + '?area=' + s.area + '&moms=' + s.moms + '&paslag=' + s.paslag +
+      '&gron=' + s.gron + '&rod=' + s.rod;
   });
 
   var prices = [];      // [{start: Date, end: Date, ore: number}]
@@ -209,10 +226,8 @@
 
   function setStatus(t) { document.getElementById('status').textContent = t; }
 
-  function levelOf(v, lo, hi) {
-    var span = hi - lo || 1;
-    var x = (v - lo) / span;
-    return x < 0.33 ? 'cheap' : x < 0.66 ? 'mid' : 'dear';
+  function levelOf(v) {
+    return v < GREEN ? 'cheap' : v <= RED ? 'mid' : 'dear';
   }
 
   function render() {
@@ -231,7 +246,7 @@
 
     var priceEl = document.getElementById('price'), levelEl = document.getElementById('level');
     if (cur) {
-      var lv = levelOf(cur.ore, tLo, tHi);
+      var lv = levelOf(cur.ore);
 
       // Trend: jämför nuvarande pris med snittet för nästa timme
       var ci = prices.indexOf(cur), next = prices.slice(ci + 1).filter(function (p) {
@@ -253,7 +268,7 @@
           '</b> · snitt nästa timme ' + fmt(trend.avg) + ' öre'
         : '&nbsp;';
       levelEl.className = lv;
-      levelEl.textContent = (lv === 'cheap' ? 'Billigt' : lv === 'mid' ? 'Medel' : 'Dyrt') +
+      levelEl.textContent = (lv === 'cheap' ? 'OK att tvätta' : lv === 'mid' ? 'Kolla först' : 'Tvätta inte') +
         ' · till ' + hhmm(cur.end);
     }
 
@@ -281,7 +296,7 @@
       b.setAttribute('data-i', idx);
       if (selected && p.start.getTime() === selected) selIdx = idx;
       b.style.height = Math.max(1, yPct(p.ore)) + '%';
-      b.style.background = 'var(--' + levelOf(p.ore, lo, hi) + ')';
+      b.style.background = 'var(--' + levelOf(p.ore) + ')';
       if (p.end <= now) b.className += ' past';
       if (p === cur) b.className += ' now';
       chart.appendChild(b);
