@@ -92,7 +92,7 @@
         <label>Grönt under (öre)
           <input name="gron" inputmode="decimal" placeholder="100"></label>
         <label>Rött över (öre)
-          <input name="rod" inputmode="decimal" placeholder="300"></label>
+          <input name="rod" inputmode="decimal" placeholder="200"></label>
       </div>
       <div class="row"><button type="button" id="cancel">Avbryt</button><button type="submit">Spara</button></div>
     </div>
@@ -119,7 +119,7 @@
 
 <script>
 (function () {
-  // ===== Inställningar (kan ändras i adressen, t.ex. index.html?area=SE4&moms=0&paslag=12,5&gron=100&rod=300) =====
+  // ===== Inställningar (kan ändras i adressen, t.ex. index.html?area=SE4&moms=0&paslag=12,5&gron=100&rod=200) =====
   // Ordning: adressen > sparade inställningar > standard
   var params = new URLSearchParams(location.search);
   var saved = {};
@@ -136,7 +136,7 @@
   var VAT = setting('moms', '1') === '0' ? 1 : 1.25;      // spotpris med eller utan 25 % moms
   var PASLAG = num(setting('paslag', '0'));               // öre/kWh som läggs på spotpriset (som på fakturan)
   // Tvättgränser i öre/kWh, jämförs med priset som visas: grönt under GREEN, rött över RED, gult däremellan
-  var limits = [num(setting('gron', '100')), num(setting('rod', '300'))].sort(function (a, b) { return a - b; });
+  var limits = [num(setting('gron', '100')), num(setting('rod', '200'))].sort(function (a, b) { return a - b; });
   var GREEN = limits[0], RED = limits[1];
   var FETCH_EVERY_MIN = 15;
 
@@ -160,7 +160,7 @@
     var s = { area: form.elements.area.value, paslag: num(form.elements.paslag.value),
       moms: form.elements.moms.checked ? '1' : '0',
       gron: form.elements.gron.value.trim() === '' ? 100 : num(form.elements.gron.value),
-      rod: form.elements.rod.value.trim() === '' ? 300 : num(form.elements.rod.value) };
+      rod: form.elements.rod.value.trim() === '' ? 200 : num(form.elements.rod.value) };
     try { localStorage.setItem('elprisSettings', JSON.stringify(s)); } catch (err) {}
     location.href = location.pathname + '?area=' + s.area + '&moms=' + s.moms + '&paslag=' + s.paslag +
       '&gron=' + s.gron + '&rod=' + s.rod;
